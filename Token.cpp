@@ -30,6 +30,10 @@ string Token::getvalue() const {
 	return to_string(type) + "(\"" + value + "\")";
 }
 
+string Token::realvalue() const {
+	return value;
+}
+
 TokenType Token::getTokenType(){
 	return type; 
 }

@@ -25,6 +25,7 @@ class Token{
 		void print() const;
 		std::string getvalue() const ;
 		TokenType getTokenType();
+		std::string realvalue() const ;
 };
 
 std::string to_string(TokenType type);

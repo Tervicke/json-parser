@@ -1,5 +1,6 @@
 #include<bits/stdc++.h>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <fstream>
 #include <sstream>
@@ -8,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <variant>
 #include "Token.h"
 
 using namespace std;
@@ -24,11 +26,13 @@ class symbol{
 	virtual bool isterminal() = 0;
 	virtual bool isdollar()  = 0;
 	virtual bool isepisilon() = 0;
+	virtual string realvalue() = 0; //for terminals to get actual value from the token
 	virtual TokenType getToken() = 0;
 };
 
 class dollar : public symbol{
 	string value() override {return "$";}
+	string realvalue() override {return "$";}
 	bool isnonterminal() override {return false;}
 	bool isterminal() override {return false;}
 	bool isdollar() override { return true; }
@@ -39,6 +43,7 @@ class dollar : public symbol{
 class episilon : public symbol{ //special class for epison ?? Probably
 	public:
 		string value() override {return "EPISILON";}
+		string realvalue() override {return "EPISILON";}
 		bool isnonterminal() override {return false;}
 		TokenType getToken() override { return INVALID; }
 		bool isterminal() override {return false;}
@@ -60,6 +65,10 @@ class terminal : public symbol{
 			return token.getvalue();
 		}
 
+		string realvalue() override {
+			return token.realvalue();
+		}
+
 		TokenType getToken() override { return token.getTokenType(); }
 		bool isnonterminal() override {return false;}
 		bool isterminal() override {return true;}
@@ -78,6 +87,7 @@ class nonterminal : public symbol{
 		return character < t2.character;
 	}
 	string value() override { return character; }
+	string realvalue() override { return character; }
 	TokenType getToken() override { return INVALID; }
 	bool isnonterminal() override {return true;}
 	bool isterminal() override {return false;}
@@ -184,6 +194,7 @@ map<pair<shared_ptr<nonterminal>, shared_ptr<terminal>>,production , keycompare>
 	rhs1.emplace_back(PD);
 	Prhs.push_back(std::move(rhs1));
 	production Pprod(P , Prhs);
+
 	//Pprod.print();
 	
   // P'->  ',' K ':' K P' | epislon
@@ -201,19 +212,52 @@ map<pair<shared_ptr<nonterminal>, shared_ptr<terminal>>,production , keycompare>
 	production PDprod(PD , PDrhs);
 	//PDprod.print();	
 
-	//K -> [a-z]
+	//K -> ID
 	auto IDsymbol = make_shared<terminal>( Token(ID , "IDSymbol") );
 	vector<vector<shared_ptr<symbol>>> Krhs;
 	rhs1.emplace_back(IDsymbol);
 	Krhs.push_back(std::move(rhs1));
 	production Kprod(K , Krhs);
 	//Kprod.print();
-
+	
+	//k -> NUMBER
+	auto NUMBERsymbol = make_shared<terminal>( Token(NUMBER , "NUMBERsymbol") );
+	vector<vector<shared_ptr<symbol>>> Krhs1;
+	rhs1.emplace_back(NUMBERsymbol);
+	Krhs1.push_back(std::move(rhs1));
+	production Kprod1(K , Krhs1);
+	
+	// k -> TRUE
+	auto TRUEsymbol = make_shared<terminal>( Token(TRUE, "TRUEsymbol") );
+	vector<vector<shared_ptr<symbol>>> Krhs2;
+	rhs1.emplace_back(TRUEsymbol);
+	Krhs2.push_back(std::move(rhs1));
+	production Kprod2(K , Krhs2);
+	
+	//k -> FALSE
+	auto FALSEsymbol = make_shared<terminal>( Token(FALSE, "FALSEsymbol") );
+	vector<vector<shared_ptr<symbol>>> Krhs3;
+	rhs1.emplace_back(FALSEsymbol);
+	Krhs3.push_back(std::move(rhs1));
+	production Kprod3(K , Krhs3);
+	
+	//k -> null	
+	auto NILsymbol = make_shared<terminal>( Token(NIL, "NILsymbol") );
+	vector<vector<shared_ptr<symbol>>> Krhs4;
+	rhs1.emplace_back(NILsymbol);
+	Krhs4.push_back(std::move(rhs1));
+	production Kprod4(K , Krhs4);
+	
+	//
 	parseTable.emplace(make_pair(O,LBRACEsymbol) , Oprod); 
 	parseTable.emplace(make_pair(P,IDsymbol),Pprod);
 	parseTable.emplace(make_pair(PD,COMMAsymbol) , production(PD, { {COMMAsymbol , K , COLONsymbol , K , PD} }));
 	parseTable.emplace(make_pair(PD,RBRACEsymbol) , production(PD , { { E } }));
 	parseTable.emplace(make_pair(K,IDsymbol) , Kprod);
+	parseTable.emplace(make_pair(K,NUMBERsymbol) , Kprod1);
+	parseTable.emplace(make_pair(K,TRUEsymbol) , Kprod2);
+	parseTable.emplace(make_pair(K,FALSEsymbol) , Kprod3);
+	parseTable.emplace(make_pair(K,NILsymbol) , Kprod4);
 
 	return parseTable;
 }
@@ -328,11 +372,11 @@ bool parseInput( map< pair<shared_ptr<nonterminal> , shared_ptr<terminal>> , pro
 	return true;
 }
 */
-bool parseInput( map<pair<shared_ptr<nonterminal>, shared_ptr<terminal>>, production, keycompare> parseTable , vector<Token> input){
+pair<bool,node*> parseInput( map<pair<shared_ptr<nonterminal>, shared_ptr<terminal>>, production, keycompare> parseTable , vector<Token> input){
 
     if(input.empty()){
         cerr << "input empty\n";
-        return false;
+        // return false;
     }
 
     stack<shared_ptr<symbol>> parseStack; // parser symbol stack
@@ -352,7 +396,7 @@ bool parseInput( map<pair<shared_ptr<nonterminal>, shared_ptr<terminal>>, produc
 
     while(!parseStack.empty()){
         auto stacktop = parseStack.top();
-
+				
         // --- epsilon handling ---
         if(stacktop->isepisilon()){
             // attach epsilon node to current frame
@@ -384,8 +428,8 @@ bool parseInput( map<pair<shared_ptr<nonterminal>, shared_ptr<terminal>>, produc
         if(stacktop->isterminal()){
             // make sure we still have input left
             if(curIndex >= input.size()){
-                cerr << "unexpected end of input while expecting terminal\n";
-                return false;
+           //     cerr << "unexpected end of input while expecting terminal\n";
+                return {false,nullptr};
             }
 
             if(stacktop->getToken() == curInput){
@@ -421,8 +465,8 @@ bool parseInput( map<pair<shared_ptr<nonterminal>, shared_ptr<terminal>>, produc
                 }
                 continue;
             } else {
-                cout << "failing to compare 2 terminals\n";
-                return false;
+          //      cout << "failing to compare 2 terminals\n";
+                return {false,nullptr};
             }
         }
 
@@ -433,7 +477,7 @@ bool parseInput( map<pair<shared_ptr<nonterminal>, shared_ptr<terminal>>, produc
             // make sure we have a valid input token to index parse table
             if(curIndex >= input.size()){
                 cerr << "unexpected end of input while expecting a token for nonterminal\n";
-                return false;
+								return {false,nullptr};
             }
 
             try {
@@ -454,70 +498,111 @@ bool parseInput( map<pair<shared_ptr<nonterminal>, shared_ptr<terminal>>, produc
                 }
             } catch(const std::out_of_range& oor){
                 // no production found for (nonterminal, terminal)
-								cout << "no production found" << "\n";
-                return false;
+								cout << "no production found for " <<  stacktop->value() << " " << input[curIndex].getvalue() << "\n";
+                return {false,nullptr};
             }
             continue;
         }
 
         // If we reach here, we encountered an unknown symbol type
         cerr << "unknown symbol type on parse stack\n";
-        return false;
+        return {false,nullptr};
     }
 
     // After parsing, the built tree should be the single child of our root frame.
     if(treeStack.empty()){
         cerr << "treeStack empty at end of parse\n";
-        return false;
+        return {false,nullptr};
     }
 
-    // If the root dollar still has the real tree as its only child, print that child.
     auto rootFrame = treeStack.top();
-    if(rootFrame.token && !rootFrame.token->children.empty()){
-        printTree(rootFrame.token->children[0]); // print real root (not the dollar)
-    } else {
-        printTree(rootFrame.token);
-    }
 
-    return true;
+    return {true,rootFrame.token->children[0]};
 }
 
 vector<Token> tokenize(string input);
 
-int main(){
-	/*
-	for(auto p : parseTable){
-		p.second.print();
-	while(!treeStack.empty()){
-		cout << treeStack.top().token->sym->value() << "\n";
-		treeStack.pop();
+using JSONvalue = std::variant<
+	std::nullptr_t,
+	bool,
+	double,
+	string
+>;
+
+struct JSONPair{
+	string key;
+	JSONvalue value;
+};
+
+
+JSONvalue getK(node* k){
+	return k->children[0]->sym->realvalue();
+}
+
+vector<JSONPair> eval(node* n){
+	string sym = n->sym->value();
+	if(sym == "O"){ // return 
+		// O -> LBRACE P RBRACE
+		return eval(n->children[1]); //eval P
 	}
+	if(sym == "P"){
+		JSONvalue key = getK(n->children[0]);
+		JSONvalue value = getK(n->children[2]);
+		// P -> K COLON K P'
+		auto v = eval(n->children[3]);
+		v.insert(v.begin(),JSONPair{std::get<std::string>(key),value} ) ;
+		return v;
 	}
-	try{
-		production& p = parseTable.at( make_pair( make_shared<nonterminal>("P'"), make_shared<terminal>(RBRACE)) );
-		p.print();
-	}catch(std::out_of_range& oor){
-		cout << "not found!!\n";
+
+	if(sym == "P'"){
+		if(n->children[0]->sym->isepisilon()) { //if epison return empty
+			return {};
+		}
+		JSONvalue key = getK(n->children[1]);
+		JSONvalue value = getK(n->children[3]);
+		// P -> K COLON K P'
+		auto v = eval(n->children[4]);
+		v.insert(v.begin(),JSONPair{std::get<std::string>(key),value} ) ;
+		return v;
 	}
-	*/
-	std::ifstream file("test.json");
+
+	return {}; //return an empty JSONdata
+}
+
+void getValue(JSONvalue v){
+	std::visit([](auto&& arg){
+        std::cout << arg;
+    }, v);
+}
+
+int main(int argc , char** argv){
+	std::ifstream file(argv[1]);
 	stringstream buf;
 	buf << file.rdbuf();
 	string input = buf.str();
-	cout << "input is " << input << "\n";
 	auto tokenstream = tokenize(input);
-	for(auto t : tokenstream){
-		t.print();
-	}
 	auto parseTable = getParseTable();
-	cout << "Created parse Table\n";
-	bool parsed = parseInput(parseTable , tokenstream);
-	if(parsed){
-		cout << "PARSED!!!! INPUT " <<input <<" sucessfully \n";
+	//cout << "Created parse Table\n";
+	/*
+	for(auto t : tokenstream){
+		// t.print();
+	}
+	*/
+	vector<JSONPair> JSONdata;
+	pair<bool,node*> parseresult = parseInput(parseTable , tokenstream);
+	if(parseresult.first){
+		//printTree(parseresult.second);
+		vector<JSONPair> v = eval(parseresult.second);
+		for(auto x : v){
+			cout << x.key << " " ;
+			getValue(x.value);;
+			cout << "\n";
+		}
 	}else{
 		cout << "could not parse error\n";
 	}
 }
+	
 //
 // simple json grammer
 /*

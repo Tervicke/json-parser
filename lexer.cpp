@@ -5,7 +5,6 @@ using namespace std;
 
 TokenType tryWord(string input , int idx , string matchword , TokenType matched){
 	if (idx + matchword.size() > input.size()) return INVALID;
-	cout << input.substr(idx , matchword.size()) <<  matchword << "\n";
 	if( input.substr(idx , matchword.size()) == matchword){
 		return matched; 
 	}
@@ -55,20 +54,22 @@ vector<Token> tokenize(string input){
 		}
 
 		if(c == 't'){
-			cout << "reaching here\n";
 			auto type = tryWord(input , i , "true" , TRUE) ;
 			tokens.push_back( Token(type , "true"));
 			i+=4;
+			i--;
 		}
 		if(c == 'f'){
 			auto type =  tryWord(input , i , "false" , FALSE);
 			tokens.push_back( Token(type , "false"));
 			i+=5;
+			i--;
 		}
 		if(c == 'n'){
 			auto type =  tryWord(input , i , "null" , NIL);
 			tokens.push_back( Token(type , "null"));
 			i+=4;
+			i--;
 		}
 
 		if(c >= '0' && c <= '9'){ //scan numbers
@@ -88,13 +89,3 @@ vector<Token> tokenize(string input){
 	}
 	return tokens;
 }
-/*
-int main(){
-	string input = " { \"name\" : \"amey\" } ";
-	cout << input << "\n";
-	auto tokens = tokenize(input);
-	for(auto t : tokens){
-		t.print();
-	}
-}
-*/

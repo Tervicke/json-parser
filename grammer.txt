@@ -1,4 +1,16 @@
+TOKEN RULES
+LBRACE = "{"
+RBRACE = "}"
+COLON = ":"
+COMMA = ","
+ID = [a-zA-Z0-9+]
+NUMBER = [0-9+.]
+TRUE = "true"
+FALSE = "false"
+NIL = "null"
+
+GRAMMER RULES
 O -> LBRACE P RBRACE
 P -> K COLON K P'
 P'-> COMMA K COLON K P' | EPISILON
-K -> ID
+K -> ID | NUMBER | TRUE | FALSE | NIL
