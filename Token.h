@@ -8,6 +8,10 @@ enum TokenType{
 	COMMA,
 	ID,
 	INVALID,
+	TRUE,
+	FALSE,
+	NIL,
+	NUMBER,
 };
 
 class Token{
@@ -17,6 +21,7 @@ class Token{
 	public:	
 		Token(TokenType type , std::string value); 
 		Token(TokenType type , char charvalue);
+		Token(TokenType);
 		void print() const;
 		std::string getvalue() const ;
 		TokenType getTokenType();

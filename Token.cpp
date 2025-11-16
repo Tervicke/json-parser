@@ -7,36 +7,27 @@ std::string to_string(TokenType t){
 			case COLON:  return "COLON";
 			case COMMA:  return "COMMA";
 			case ID: return "ID";
+			case TRUE: return "TRUE";
+			case FALSE: return "FALSE";
+			case NUMBER: return "NUMBER";
+			case NIL: return "NIL";
 			default: return "invalid";
 	}
 }
-std::string to_value(TokenType t){
-	switch(t) {
-			case LBRACE: return "{";
-			case RBRACE: return "}";
-			case COLON:  return ":";
-			case COMMA:  return ",";
-			case ID: return "defaultID";
-			default: return "invalid";
-	}
-}
-
-
 Token::Token(TokenType type , std::string value) : type(type) , value(value) {} //constructor for id string character
 
 Token::Token(TokenType type , char charvalue){ //other tokens
 		this->type = type;
 		this->value = std::string(1,charvalue);
 }
-
+Token::Token(TokenType type){
+	this->type = type;
+}
 void Token::print() const {
 	cout << to_string(type) << "(" << value << ")"<< "\n";
 }
 string Token::getvalue() const {
-	if(type == ID){ //read the actual value
-		return to_string(type) + "(\"" + value + "\")";
-	}
-	return to_string(type) + "(" + to_value(type) + ")";
+	return to_string(type) + "(\"" + value + "\")";
 }
 
 TokenType Token::getTokenType(){

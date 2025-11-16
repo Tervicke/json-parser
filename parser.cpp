@@ -1,5 +1,8 @@
 #include<bits/stdc++.h>
 #include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <sstream>
 #include <stack>
 #include <memory>
 #include <stdexcept>
@@ -497,13 +500,17 @@ int main(){
 		cout << "not found!!\n";
 	}
 	*/
-	string input = "{ \"name\" : \"tervicke\"}";
-	//cout << "input is " << input << "\n";
+	std::ifstream file("test.json");
+	stringstream buf;
+	buf << file.rdbuf();
+	string input = buf.str();
+	cout << "input is " << input << "\n";
 	auto tokenstream = tokenize(input);
-	//cout << "Tokenizing input -> ";
-	cout << "\n";
+	for(auto t : tokenstream){
+		t.print();
+	}
 	auto parseTable = getParseTable();
-	//cout << "Created parse Table\n";
+	cout << "Created parse Table\n";
 	bool parsed = parseInput(parseTable , tokenstream);
 	if(parsed){
 		cout << "PARSED!!!! INPUT " <<input <<" sucessfully \n";
