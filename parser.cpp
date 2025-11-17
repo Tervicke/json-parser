@@ -201,7 +201,7 @@ map<pair<shared_ptr<nonterminal>, shared_ptr<terminal>>,production , keycompare>
 	
   // P'->  ',' K ':' K P' | epislon
 	auto E = make_shared<episilon>();
-	auto COMMAsymbol = make_shared<terminal>( Token(COMMA , ":"));
+	auto COMMAsymbol = make_shared<terminal>( Token(COMMA , ","));
 	vector<vector<shared_ptr<symbol>>> PDrhs;
 	rhs1.emplace_back(COMMAsymbol);
 	rhs1.emplace_back(K);
@@ -292,7 +292,7 @@ map<pair<shared_ptr<nonterminal>, shared_ptr<terminal>>,production , keycompare>
 	parseTable.emplace(make_pair(A , OBRACKETsymbol),Aprod);
 	parseTable.emplace(make_pair(KD , IDsymbol), KDprod);
 	parseTable.emplace(make_pair(AD , CBRACKETsymbol), production(AD,{ { E } }));
-
+	parseTable.emplace(make_pair(AD,COMMAsymbol) , production(AD,{ {COMMAsymbol , IDsymbol , AD} }));
 	return parseTable;
 }
 

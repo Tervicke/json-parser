@@ -1,4 +1,7 @@
 {
-	"skills": [ "c" ]
+	"name": "tervicke",
+	"age": 19,
+	"male": true,
+	"skills": [ "c" , "c++" , "golang"]
 }
 
