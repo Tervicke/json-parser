@@ -11,6 +11,8 @@ std::string to_string(TokenType t){
 			case FALSE: return "FALSE";
 			case NUMBER: return "NUMBER";
 			case NIL: return "NIL";
+			case OBRACKET: return "OBRACKET";
+			case CBRACKET: return "CBRACKET";//closing bracket
 			default: return "invalid";
 	}
 }

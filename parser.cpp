@@ -171,7 +171,9 @@ map<pair<shared_ptr<nonterminal>, shared_ptr<terminal>>,production , keycompare>
 	auto P = make_shared<nonterminal>("P");
 	auto PD = make_shared<nonterminal>("P'");
 	auto K = make_shared<nonterminal>("K");
-	
+	auto A = make_shared<nonterminal>("A");
+	auto AD = make_shared<nonterminal>("A'");
+	auto KD = make_shared<nonterminal>("K'");
 	
 	// O -> '{'	P '}'
 	auto LBRACEsymbol = make_shared<terminal>(Token(LBRACE, "{"));
@@ -248,7 +250,35 @@ map<pair<shared_ptr<nonterminal>, shared_ptr<terminal>>,production , keycompare>
 	Krhs4.push_back(std::move(rhs1));
 	production Kprod4(K , Krhs4);
 	
-	//
+	//k -> A
+	auto OBRACKETsymbol = make_shared<terminal>( Token(OBRACKET , "OBRACKETsymbol") );
+	vector<vector<shared_ptr<symbol>>> krhs5;
+	rhs1.emplace_back(A);
+	krhs5.push_back(std::move(rhs1));
+	production Kprod5(K , krhs5);
+	
+	//A -> [ K' A' ]
+	auto CBRACKETsymbol = make_shared<terminal>( Token(CBRACKET , "CBRACKETsymbol") );
+	vector<vector<shared_ptr<symbol>>> Arhs;
+	rhs1.emplace_back(OBRACKETsymbol);
+	rhs1.emplace_back(KD);
+	rhs1.emplace_back(AD);
+	rhs1.emplace_back(CBRACKETsymbol);
+	Arhs.push_back(std::move(rhs1));
+	production Aprod(A , Arhs);
+
+	//K' -> ID (for now only ID) 
+	vector<vector<shared_ptr<symbol>>> KDrhs;
+	rhs1.emplace_back(IDsymbol);
+	KDrhs.push_back(std::move(rhs1));
+	production KDprod(K , KDrhs);
+	
+	//A' -> epislion
+	vector<vector<shared_ptr<symbol>>> ADrhs;
+	rhs1.emplace_back(E);
+	ADrhs.push_back(std::move(rhs1));
+	production ADprod(AD , ADrhs);
+
 	parseTable.emplace(make_pair(O,LBRACEsymbol) , Oprod); 
 	parseTable.emplace(make_pair(P,IDsymbol),Pprod);
 	parseTable.emplace(make_pair(PD,COMMAsymbol) , production(PD, { {COMMAsymbol , K , COLONsymbol , K , PD} }));
@@ -258,6 +288,10 @@ map<pair<shared_ptr<nonterminal>, shared_ptr<terminal>>,production , keycompare>
 	parseTable.emplace(make_pair(K,TRUEsymbol) , Kprod2);
 	parseTable.emplace(make_pair(K,FALSEsymbol) , Kprod3);
 	parseTable.emplace(make_pair(K,NILsymbol) , Kprod4);
+	parseTable.emplace(make_pair(K , OBRACKETsymbol) , Kprod5);
+	parseTable.emplace(make_pair(A , OBRACKETsymbol),Aprod);
+	parseTable.emplace(make_pair(KD , IDsymbol), KDprod);
+	parseTable.emplace(make_pair(AD , CBRACKETsymbol), production(AD,{ { E } }));
 
 	return parseTable;
 }
@@ -396,6 +430,9 @@ pair<bool,node*> parseInput( map<pair<shared_ptr<nonterminal>, shared_ptr<termin
 
     while(!parseStack.empty()){
         auto stacktop = parseStack.top();
+				//debug
+				cout << "current input " << input[curIndex].getvalue() << " ";
+				printStack(parseStack);
 				
         // --- epsilon handling ---
         if(stacktop->isepisilon()){
@@ -428,7 +465,7 @@ pair<bool,node*> parseInput( map<pair<shared_ptr<nonterminal>, shared_ptr<termin
         if(stacktop->isterminal()){
             // make sure we still have input left
             if(curIndex >= input.size()){
-           //     cerr << "unexpected end of input while expecting terminal\n";
+                cerr << "unexpected end of input while expecting terminal\n";
                 return {false,nullptr};
             }
 
@@ -583,13 +620,14 @@ int main(int argc , char** argv){
 	auto tokenstream = tokenize(input);
 	auto parseTable = getParseTable();
 	//cout << "Created parse Table\n";
-	/*
 	for(auto t : tokenstream){
-		// t.print();
+		 t.print();
 	}
-	*/
 	vector<JSONPair> JSONdata;
 	pair<bool,node*> parseresult = parseInput(parseTable , tokenstream);
+	cout << parseresult.first << "\n";
+	printTree(parseresult.second);
+	/*
 	if(parseresult.first){
 		//printTree(parseresult.second);
 		vector<JSONPair> v = eval(parseresult.second);
@@ -601,9 +639,5 @@ int main(int argc , char** argv){
 	}else{
 		cout << "could not parse error\n";
 	}
+	*/
 }
-	
-//
-// simple json grammer
-/*
-*/

@@ -1,7 +1,4 @@
 {
-	"name": "tervicke",
-	"age": 19,
-	"male": true,
-	"skills": null
+	"skills": [ "c" ]
 }
 

@@ -17,6 +17,8 @@ vector<Token> tokenize(string input){
 		{'}',RBRACE},
 		{':',COLON},
 		{',',COMMA},
+		{'[',OBRACKET},
+		{']',CBRACKET}
 	};
 	bool startid = false;
 	string id = "";

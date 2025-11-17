@@ -12,6 +12,8 @@ enum TokenType{
 	FALSE,
 	NIL,
 	NUMBER,
+	OBRACKET, //opening bracket
+	CBRACKET, //closing bracket
 };
 
 class Token{
