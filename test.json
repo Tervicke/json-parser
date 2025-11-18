@@ -2,6 +2,6 @@
 	"name": "tervicke",
 	"age": 19,
 	"male": true,
-	"skills": [ "c" , "c++" , "golang"]
+	"skills": ["c++" , "python" , "java"]
 }
 

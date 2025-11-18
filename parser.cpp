@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <sstream>
 #include <stack>
@@ -9,6 +10,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <valarray>
 #include <variant>
 #include "Token.h"
 
@@ -292,7 +294,7 @@ map<pair<shared_ptr<nonterminal>, shared_ptr<terminal>>,production , keycompare>
 	parseTable.emplace(make_pair(A , OBRACKETsymbol),Aprod);
 	parseTable.emplace(make_pair(KD , IDsymbol), KDprod);
 	parseTable.emplace(make_pair(AD , CBRACKETsymbol), production(AD,{ { E } }));
-	parseTable.emplace(make_pair(AD,COMMAsymbol) , production(AD,{ {COMMAsymbol , IDsymbol , AD} }));
+	parseTable.emplace(make_pair(AD,COMMAsymbol) , production(AD,{ {COMMAsymbol , KD , AD} }));
 	return parseTable;
 }
 
@@ -431,8 +433,8 @@ pair<bool,node*> parseInput( map<pair<shared_ptr<nonterminal>, shared_ptr<termin
     while(!parseStack.empty()){
         auto stacktop = parseStack.top();
 				//debug
-				cout << "current input " << input[curIndex].getvalue() << " ";
-				printStack(parseStack);
+				//cout << "current input " << input[curIndex].getvalue() << " ";
+				//printStack(parseStack);
 				
         // --- epsilon handling ---
         if(stacktop->isepisilon()){
@@ -559,57 +561,183 @@ pair<bool,node*> parseInput( map<pair<shared_ptr<nonterminal>, shared_ptr<termin
 
 vector<Token> tokenize(string input);
 
-using JSONvalue = std::variant<
-	std::nullptr_t,
-	bool,
-	double,
-	string
->;
+//writing a better json value struct
+struct JSONValue;
 
-struct JSONPair{
-	string key;
-	JSONvalue value;
+using JSONarray= vector<JSONValue>;
+
+struct JSONValue{
+	using Value = std::variant<
+		std::nullptr_t,
+		bool,
+		int,
+		double,
+		std::string,
+		JSONarray
+		>;
+
+	Value value;
+
+	JSONValue(string s){
+		value = s;
+	}
+	JSONValue(bool b){
+		value = b;
+	}
+	JSONValue(int i){
+		value = i;
+	}
+	JSONValue(double d){
+		value = d;
+	}
+	JSONValue(nullptr_t n){
+		value = n;
+	}
+	JSONValue(vector<JSONValue> v){
+		value = std::move(v);
+	}
+
+	void push(JSONValue newvalue){ //push method to push the values
+		//ensure value is an vector
+		if(holds_alternative<vector<JSONValue>>(value)){
+			get<vector<JSONValue>>(value).push_back(std::move(newvalue));
+			return;
+		}
+
+		vector<JSONValue> arr;
+		arr.push_back(std::move(newvalue));
+		value = arr;
+	}
+
+	string stringify() {
+    return std::visit([](auto&& arg) -> string {
+        using T = std::decay_t<decltype(arg)>;
+
+        if constexpr (std::is_same_v<T, std::nullptr_t>)
+            return "null";
+
+        else if constexpr (std::is_same_v<T, bool>)
+            return arg ? "true" : "false";
+
+        else if constexpr (std::is_same_v<T, int>)
+            return std::to_string(arg);
+
+        else if constexpr (std::is_same_v<T, std::string>)
+            return arg;
+
+        else if constexpr (std::is_same_v<T, std::vector<JSONValue>>) {
+					if(arg.empty()) return "[]";
+					string arraystring = "[ ";
+					bool first = true;
+					for(JSONValue x : arg){
+						if(!first) arraystring += ", ";
+						first = false;
+						arraystring += x.stringify();
+					}
+					arraystring += " ]";
+					return arraystring;
+        }
+        __builtin_unreachable();
+    }, value);
+	}
 };
 
 
-JSONvalue getK(node* k){
-	return k->children[0]->sym->realvalue();
+struct JSONPair{
+	string key;
+	JSONValue value;
+};
+
+//define for evalAd to use evalK
+JSONValue evalK(node* k);
+
+void evalAD(node* ad , JSONValue& arr){
+	// A'-> COMMA ID | EPISILON
+	//episilon production
+	if(ad->children[0]->sym->isepisilon()){
+		return;
+	}
+	// AD -> COMMA K' AD
+	node* elem = ad->children[1];
+	node* tail = ad->children[2];
+
+	arr.push(evalK(elem));
+	
+	evalAD(tail,arr);
+}
+
+JSONValue evalA(node* a){
+	// A -> OBRACKET ID A' CBRACKET
+	JSONValue arr(vector<JSONValue>{});
+		
+	node* first = a->children[1];
+	node* tail = a->children[2];
+	
+	arr.push( evalK(first) );
+	evalAD(tail, arr);
+	return arr;
+}
+
+JSONValue evalK(node* k){
+	//check if the child is a non terminal (for arrays)
+	node* child = k->children[0];
+	if(child->sym->isnonterminal()){ //if its a non terminal get the value from the A
+		return evalA(child);
+	}
+	if(child->sym->isterminal()){ //if its a terminal , extract its value from the realvalue field
+		TokenType type = child->sym->getToken();
+		string value = child->sym->realvalue(); //gets the value in the string 
+		switch(type){
+			case ID:
+				return value; //directly return the value
+			case NUMBER:
+				return std::stoi(value); //return double 
+			case TRUE:
+				return true;
+			case FALSE:
+				return false;
+			case NIL:
+				return nullptr;
+		}
+		__builtin_unreachable(); //logically unreachable due to grammer evalK is never called on any other tokentype 
+	}
 }
 
 vector<JSONPair> eval(node* n){
 	string sym = n->sym->value();
-	if(sym == "O"){ // return 
+	if(sym == "O"){  
 		// O -> LBRACE P RBRACE
 		return eval(n->children[1]); //eval P
 	}
+
 	if(sym == "P"){
-		JSONvalue key = getK(n->children[0]);
-		JSONvalue value = getK(n->children[2]);
-		// P -> K COLON K P'
-		auto v = eval(n->children[3]);
-		v.insert(v.begin(),JSONPair{std::get<std::string>(key),value} ) ;
-		return v;
+		//P -> K COLON K P'
+		JSONValue key = evalK(n->children[0]); //key
+		string keystring = get<string>(key.value);
+
+		node* secondchild = n->children[2]; 
+		auto v = evalK(secondchild); //value
+		auto others = eval(n->children[3]); //P'
+		others.insert(others.begin(),JSONPair{keystring,v});
+		return others; 
 	}
 
 	if(sym == "P'"){
 		if(n->children[0]->sym->isepisilon()) { //if epison return empty
 			return {};
 		}
-		JSONvalue key = getK(n->children[1]);
-		JSONvalue value = getK(n->children[3]);
-		// P -> K COLON K P'
-		auto v = eval(n->children[4]);
-		v.insert(v.begin(),JSONPair{std::get<std::string>(key),value} ) ;
-		return v;
+		// P' -> , K COLON K P'
+		JSONValue key = evalK(n->children[1]);
+		string keystring = get<string>(key.value);
+
+		node* secondchild = n->children[3];
+		JSONValue v = evalK(secondchild);
+		auto others = eval(n->children[4]);
+		others.insert(others.begin(),( JSONPair{keystring,v} ));
+		return others;
 	}
-
-	return {}; //return an empty JSONdata
-}
-
-void getValue(JSONvalue v){
-	std::visit([](auto&& arg){
-        std::cout << arg;
-    }, v);
+	//unreachable
+	__builtin_unreachable();
 }
 
 int main(int argc , char** argv){
@@ -621,23 +749,14 @@ int main(int argc , char** argv){
 	auto parseTable = getParseTable();
 	//cout << "Created parse Table\n";
 	for(auto t : tokenstream){
-		 t.print();
+		 // t.print();
+		 // cout << " ";
 	}
 	vector<JSONPair> JSONdata;
 	pair<bool,node*> parseresult = parseInput(parseTable , tokenstream);
-	cout << parseresult.first << "\n";
-	printTree(parseresult.second);
-	/*
-	if(parseresult.first){
-		//printTree(parseresult.second);
-		vector<JSONPair> v = eval(parseresult.second);
-		for(auto x : v){
-			cout << x.key << " " ;
-			getValue(x.value);;
-			cout << "\n";
-		}
-	}else{
-		cout << "could not parse error\n";
+	//printTree(parseresult.second);
+	auto v = eval(parseresult.second);
+	for(auto [key , value] : v){
+		cout << key << "-" << value.stringify() << "\n";
 	}
-	*/
 }
